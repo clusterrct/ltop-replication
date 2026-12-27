@@ -51,14 +51,25 @@ fixed <- list(
 ###############################################################################
 # Varying parameters (one row per simulation run)
 ###############################################################################
-grid <- expand.grid(
+grid_tbl2 <- expand.grid(
+  n_total  = c(fixed$N_clusters*fixed$n_per_cluster),
+  nonl     = c("none"),
+  hete     = c("none"),
+  lambda   = c(-2, -1, 0, 0.25, 0.7, 1, 2.5, 3),
+  fs_type  = c("ridge", "xgboost"),
+  stringsAsFactors = FALSE
+)
+
+grid_tbl3 <- expand.grid(
   n_total  = c(fixed$N_clusters*fixed$n_per_cluster),
   nonl     = c("none","cubic","log"),
   hete     = c("none", "by_X", "by_X_sq", "by_X_cube"),
-  lambda   = c(1),       # beta_across
-  fs_type  = c("lm","xgboost"),
+  lambda   = 1,
+  fs_type  = c("ridge", "xgboost"),
   stringsAsFactors = FALSE
 )
+
+grid <- unique(rbind(grid_tbl2, grid_tbl3))
 
 ###############################################################################
 # Run all combinations
@@ -68,7 +79,7 @@ for (i in seq_len(nrow(grid))) {
 
   dgp_params <- list(
     beta_across             = g$lambda,
-    sig_x                   = g$sig_x,
+    sig_x                   = fixed$sig_x,
     nonlinearity            = g$nonl,
     nonlinearity_on         = fixed$nonlinearity_on,
     treatment_heterogeneity = g$hete

@@ -1,7 +1,7 @@
 ###############################################################################
 # Read saved LTOP simulation results and produce LaTeX tables for the paper.
 #
-# Requires in the preamble: \usepackage{booktabs}
+# Requires \usepackage{booktabs,graphicx} in the preamble.
 ###############################################################################
 
 library(dplyr)
@@ -16,14 +16,14 @@ if (!dir.exists(tables_dir)) dir.create(tables_dir, recursive = TRUE)
 estimator_map <- c(
   DIM                 = "Difference-in-Averages",
   OLS                 = "OLS",
-  LTOP_pooled         = "Pairwise Centred",
+  LTOP_pooled         = "Pooled",
   LTOP_armwise_single = "Arm-wise Single",
   LTOP_full           = "Full Calibration",
   LTOP_uncalibrated   = "Uncalibrated"
 )
 
 # First stage shown as the main number, and the one shown in parentheses
-main_fs  <- "lm"
+main_fs  <- "ridge"
 paren_fs <- "xgboost"
 
 # Estimators whose value depends on the first stage -> get a parenthesised entry
@@ -45,14 +45,14 @@ heterogeneity_labels <- c(
   by_Z      = "Linear in $Z$"
 )
 
-fs_labels <- c(lm = "OLS", xgboost = "XGBoost")
+fs_labels <- c(lm = "OLS", ridge = "Ridge", xgboost = "XGBoost")
 
 # Row orders used in the robustness tables
 nonlinearity_order  <- c("none", "cubic", "log")
 heterogeneity_order <- c("none", "by_X", "by_X_sq", "by_X_cube")
 
 digits     <- 3
-bold_best  <- TRUE    # bold smallest RMSE / smallest |bias| among main numbers
+bold_best  <- TRUE    # bold the smallest RMSE among the main estimates
 bold_paren <- FALSE   # also bold the best among the parenthesised (XGBoost) numbers
 
 
@@ -65,6 +65,11 @@ bold_paren <- FALSE   # also bold the best among the parenthesised (XGBoost) num
 load_all_results <- function(dir = results_dir, pattern = "^ltop_.*\\.rds$") {
   files <- list.files(dir, pattern = pattern, full.names = TRUE)
   if (length(files) == 0) stop("No result files found in ", dir)
+
+  # Older runs used the DGP default sig_x = 1 and recorded it as NULL.
+  # Prefer the explicitly configured run when both versions are present.
+  explicit <- sub("_sig_x-NULL_", "_sig_x-1_", basename(files), fixed = TRUE)
+  files <- files[explicit == basename(files) | !explicit %in% basename(files)]
   
   dgp_defaults <- list(
     nonlinearity            = "none",
@@ -85,6 +90,7 @@ load_all_results <- function(dir = results_dir, pattern = "^ltop_.*\\.rds$") {
     cfg <- sim$config
     
     dp <- cfg$dgp_params
+    if (is.null(dp$sig_x)) dp$sig_x <- dgp_defaults$sig_x
     dp <- dp[!vapply(dp, is.function, logical(1))]
     dp <- lapply(dp, function(v) if (length(v) == 1) v else paste(v, collapse = "-"))
     
@@ -115,9 +121,8 @@ cat("Loaded", length(unique(df_all$file)), "result files.\n")
 
 # Keep only the two first stages we display
 df_all <- df_all %>% filter(fs_type %in% c(main_fs, paren_fs))
-has_paren <- paren_fs %in% df_all$fs_type
-if (!has_paren) {
-  warning("No '", paren_fs, "' results found; tables will show only '", main_fs, "'.")
+if (!all(c(main_fs, paren_fs) %in% df_all$fs_type)) {
+  stop("The paper tables require both ", main_fs, " and ", paren_fs, " results.")
 }
 
 
@@ -126,6 +131,7 @@ if (!has_paren) {
 ###############################################################################
 
 fmt_num <- function(x, digits) {
+  x[!is.na(x) & abs(x) < 0.5 * 10^(-digits)] <- 0
   ifelse(is.na(x), "--", formatC(x, format = "f", digits = digits))
 }
 
@@ -133,6 +139,12 @@ sanitize_label <- function(x) {
   x <- gsub("-", "m", as.character(x))
   x <- gsub("\\.", "p", x)
   gsub("[^A-Za-z0-9]", "", x)
+}
+
+# Keep existing \input paths and labels for the paper's default sigma.
+design_tag <- function(s) {
+  sigma <- if (s$sig_x == 1) "" else sanitize_label(s$sig_x)
+  sprintf("N%d_n%d_sigx%s", s$N_clusters, s$n_total, sigma)
 }
 
 #' Select the rows of `df` matching every key in `spec` (a one-row list).
@@ -163,7 +175,7 @@ bold_cells <- function(cells, vals, metric) {
 #' @param metric    "rmse" or "bias".
 panel_lines <- function(df, row_spec, metric, estimators, digits,
                         bold_best, bold_paren = FALSE,
-                        main_fs = "lm", paren_fs = "xgboost",
+                        main_fs, paren_fs,
                         paren_estimators = character(0)) {
   n_col <- length(estimators) + 1
   keys  <- setdiff(names(row_spec), c("label", "group"))
@@ -183,26 +195,26 @@ panel_lines <- function(df, row_spec, metric, estimators, digits,
     get_vals <- function(fs) {
       vapply(names(estimators), function(e) {
         v <- sub[[metric]][sub$estimator == e & sub$fs_type == fs]
-        if (length(v) == 1) v else NA_real_
+        if (length(v) != 1L || !is.finite(v)) {
+          stop("Expected one finite ", metric, " for ", fs, " / ", e, " at ",
+               paste(keys, unlist(spec[keys]), sep = "=", collapse = ", "),
+               ". Check for missing or duplicate simulation results.")
+        }
+        v
       }, numeric(1))
     }
     vals  <- get_vals(main_fs)
     pvals <- get_vals(paren_fs)
     
-    if (all(is.na(vals))) {
-      warning("No '", main_fs, "' results for row '", spec$label, "' (",
-              paste(keys, unlist(spec[keys]), sep = "=", collapse = ", "), ")")
-    }
-    
     # Main numbers
     cells <- fmt_num(vals, digits)
-    if (bold_best) cells <- bold_cells(cells, vals, metric)
+    if (bold_best && metric == "rmse") cells <- bold_cells(cells, vals, metric)
     
     # Parenthesised numbers for first-stage-dependent estimators
     use_paren <- names(estimators) %in% paren_estimators & !is.na(pvals)
     if (any(use_paren)) {
       pcells <- fmt_num(pvals, digits)
-      if (bold_paren) {
+      if (bold_paren && metric == "rmse") {
         pv_masked <- ifelse(use_paren, pvals, NA_real_)
         pcells <- bold_cells(pcells, pv_masked, metric)
       }
@@ -236,7 +248,10 @@ write_panel_table <- function(df, row_spec, caption, label, file,
     size,
     sprintf("\\caption{%s}", caption),
     sprintf("\\label{%s}", label),
-    sprintf("\\begin{tabular}{%s}", colspec),
+    "\\setlength{\\tabcolsep}{4pt}",
+    "\\renewcommand{\\arraystretch}{1.1}",
+    "\\resizebox{\\linewidth}{!}{%",
+    sprintf("\\begin{tabular}{@{}%s@{}}", colspec),
     "\\toprule",
     paste0(" & ", paste(unname(estimators), collapse = " & "), " \\\\"),
     "\\midrule",
@@ -246,10 +261,10 @@ write_panel_table <- function(df, row_spec, caption, label, file,
     sprintf("\\multicolumn{%d}{l}{\\textbf{Panel B: Bias}} \\\\", n_col),
     pl("bias"),
     "\\bottomrule",
-    "\\end{tabular}"
+    "\\end{tabular}%", "}\\par"
   )
   if (!is.null(notes)) {
-    out <- c(out, sprintf("\\begin{minipage}{\\linewidth}\\footnotesize\\vspace{2pt} %s \\end{minipage}", notes))
+    out <- c(out, sprintf("\\begin{minipage}{\\linewidth}\\footnotesize\\vspace{4pt} %s \\end{minipage}", notes))
   }
   out <- c(out, "\\end{table}", "")
   
@@ -260,26 +275,17 @@ write_panel_table <- function(df, row_spec, caption, label, file,
 
 #' Common caption suffix describing the design.
 design_caption <- function(s) {
-  fs_txt <- if (has_paren) {
-    sprintf("%s (%s in parentheses)", fs_labels[[main_fs]], fs_labels[[paren_fs]])
-  } else {
-    fs_labels[[main_fs]]
-  }
-  sprintf("$N=%d$ clusters, $n=%s$ units, first stage: %s.",
-          s$N_clusters, format(s$n_total, big.mark = ","), fs_txt)
+  sprintf("$N=%d$ clusters and $n=%s$ observations. %s and %s are the first-stage learners.",
+          s$N_clusters, format(s$n_total, big.mark = ","), fs_labels[[main_fs]], fs_labels[[paren_fs]])
 }
 
 #' Note fragment explaining the parentheses.
-paren_note <- if (has_paren) {
-  sprintf(paste(
-    "Numbers in parentheses use %s instead of %s in the first stage;",
-    "the Difference-in-Averages and OLS estimators do not depend on the first stage.",
-    if (bold_paren) "Bold marks the best estimator separately for the main and parenthesised numbers."
-    else "Bold marks the best estimator among the main numbers."),
-    fs_labels[[paren_fs]], fs_labels[[main_fs]])
-} else {
-  "Bold marks the best estimator in each row."
-}
+paren_note <- paste(
+  sprintf("%s estimates appear first, with %s estimates in parentheses.",
+          fs_labels[[main_fs]], fs_labels[[paren_fs]]),
+  "Difference-in-Averages and individual-level OLS use no first-stage model.",
+  if (bold_best) paste("Bold marks the lowest RMSE",
+                       if (bold_paren) "in each set of estimates." else "among the main estimates."))
 
 
 ###############################################################################
@@ -299,25 +305,25 @@ for (r in seq_len(nrow(bench_settings))) {
   s <- bench_settings[r, ]
   df_s <- match_rows(df_bench, as.list(s), names(s))
   
-  lambdas  <- sort(unique(df_s$beta_across[df_s$fs_type == main_fs]))
+  lambdas  <- sort(unique(df_s$beta_across))
   row_spec <- data.frame(
     beta_across = lambdas,
     label       = sprintf("$\\lambda = %s$", lambdas),
     stringsAsFactors = FALSE
   )
   
-  tag  <- sprintf("N%d_n%d_sigx%s", s$N_clusters, s$n_total, sanitize_label(s$sig_x))
+  tag  <- design_tag(s)
   file <- file.path(tables_dir, paste0("tab_benchmark_", tag, ".tex"))
   
   write_panel_table(
     df_s, row_spec,
-    caption = paste("Benchmark design: constant treatment effect and no nonlinearity.",
+    caption = paste("Benchmark design with a constant treatment effect and linear outcomes.",
                     design_caption(s)),
     label   = paste0("tab:bench_", sanitize_label(tag)),
     file    = file,
     digits  = digits, bold_best = bold_best, bold_paren = bold_paren,
-    notes   = paste("Entries are means over DGP replications of the within-DGP RMSE and bias across all treatment assignments.",
-                    "$\\lambda$ is the across-cluster slope on $Z_i$.", paren_note)
+    notes   = paste("$\\lambda$ is the across-cluster slope on $Z_i$.",
+                    "We compute RMSE and bias over treatment assignments and average them over simulation draws.", paren_note)
   )
   bench_files <- c(bench_files, file)
 }
@@ -332,9 +338,8 @@ robust_settings <- df_all %>%
   arrange(sig_x, beta_across)
 
 make_robust_row_spec <- function(df_s) {
-  df_main     <- df_s[df_s$fs_type == main_fs, ]
-  nl_present  <- intersect(nonlinearity_order,  unique(df_main$nonlinearity))
-  het_present <- intersect(heterogeneity_order, unique(df_main$treatment_heterogeneity))
+  nl_present  <- intersect(nonlinearity_order,  unique(df_s$nonlinearity))
+  het_present <- intersect(heterogeneity_order, unique(df_s$treatment_heterogeneity))
   spec <- expand.grid(treatment_heterogeneity = het_present,
                       nonlinearity = nl_present,
                       stringsAsFactors = FALSE)[, c("nonlinearity", "treatment_heterogeneity")]
@@ -350,8 +355,7 @@ for (r in seq_len(nrow(robust_settings))) {
   
   row_spec <- make_robust_row_spec(df_s)
   
-  tag  <- sprintf("lambda%s_N%d_n%d_sigx%s", sanitize_label(s$beta_across),
-                  s$N_clusters, s$n_total, sanitize_label(s$sig_x))
+  tag  <- sprintf("lambda%s_%s", sanitize_label(s$beta_across), design_tag(s))
   file <- file.path(tables_dir, paste0("tab_robust_", tag, ".tex"))
   
   write_panel_table(
@@ -361,10 +365,11 @@ for (r in seq_len(nrow(robust_settings))) {
     label   = paste0("tab:robust_", sanitize_label(tag)),
     file    = file,
     digits  = digits, bold_best = bold_best, bold_paren = bold_paren,
-    notes   = paste("Rows are grouped by the nonlinearity added to $Y(0)$; within each group the treatment effect varies from constant to a polynomial in $X$.",
+    notes   = paste("Group headings give the nonlinearity in $Y(0)$. Rows describe how the treatment effect varies with $X$.",
                     paren_note)
   )
-  robust_files <- c(robust_files, file)
+  # Keep the individual files, but omit repeats of benchmark rows in the paper.
+  if (nrow(row_spec) > 1L) robust_files <- c(robust_files, file)
 }
 
 
@@ -373,14 +378,15 @@ for (r in seq_len(nrow(robust_settings))) {
 ###############################################################################
 
 master <- c(
-  "% Auto-generated by make_tables.R",
+  "% Auto-generated by replication_package_generate_tables.r",
+  "% Requires \\usepackage{booktabs,graphicx} in the preamble.",
   "% ---- Benchmark tables ----",
   sprintf("\\input{%s}", bench_files),
   "",
   "% ---- Robustness tables ----",
-  sprintf("\\input{%s}", robust_files)
+  if (length(robust_files)) sprintf("\\input{%s}", robust_files)
 )
 writeLines(master, file.path(tables_dir, "all_tables.tex"))
 
 cat("\n*** ", length(bench_files), "benchmark +", length(robust_files),
-    "robustness tables written to", tables_dir, "***\n")
+    "robustness tables included in all_tables.tex ***\n")

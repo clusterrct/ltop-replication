@@ -280,7 +280,7 @@ run_one_dgp <- function(d,
   #                     treatment_heterogeneity = "by_X", nonlinearity_on = "centered")
   # covariates     Covariate columns used by the prediction functions, OLS and LTOP
   # fs_type        First-stage ML type (passed to the prediction / LTOP functions)
-  # centre         Passed to LTOP_estimator() (applies to all calibration types)
+  # centre         Passed to ltop_prepare() for both potential outcomes
   # calibrations   Which LTOP variants to run: subset of
   #                c("uncalibrated", "full", "armwise_single", "pooled")
   # include_dim, include_ols   Whether to compute the DIM and OLS benchmarks
@@ -337,13 +337,13 @@ run_one_dgp <- function(d,
   }
   n_assign <- length(assignments)
 
-  # --- First stage and cross-prediction matrices, computed once ---------------
-  fits0 <- fit_first_stage(df_base, "Y_it_0", group_ind = "i",
-                           covariates = covariates, type = fs_type)
-  fits1 <- fit_first_stage(df_base, "Y_it_1", group_ind = "i",
-                           covariates = covariates, type = fs_type)
-  pm0 <- cross_prediction_matrix(df_base, fits0, group_ind = "i")
-  pm1 <- cross_prediction_matrix(df_base, fits1, group_ind = "i")
+  # Each model's centring mean uses the same covariates for every assignment.
+  # Prepare both potential outcomes once, then reuse their prediction columns.
+  p0 <- ltop::ltop_prepare(df_base, "Y_it_0", group_ind = "i",
+                           covariates = covariates, type = fs_type, centre = centre)
+  p1 <- ltop::ltop_prepare(df_base, "Y_it_1", group_ind = "i",
+                           covariates = covariates, type = fs_type, centre = centre)
+  p0$fits <- p1$fits <- NULL  # ltop_estimate() only needs the prepared summaries
 
   est_mat <- matrix(NA_real_, n_assign, length(est_names),
                     dimnames = list(NULL, est_names))
@@ -364,11 +364,13 @@ run_one_dgp <- function(d,
     df_temp$W_i  <- W
     df_temp$Y_it <- W * df_temp$Y_it_1 + (1 - W) * df_temp$Y_it_0
 
-    # Each cluster's model is trained on its realised arm
-    fits  <- fits0
-    fits[W_c == 1] <- fits1[W_c == 1]
-    W_mat <- matrix(W_c, N, N, byrow = TRUE)
-    pm    <- W_mat * pm1 + (1 - W_mat) * pm0
+    # Columns index training clusters. Select each cluster's realised arm.
+    tr <- W_c == 1L
+    prep <- p0
+    prep$bar_Y[tr] <- p1$bar_Y[tr]
+    prep$pair_predictions[, tr] <- p1$pair_predictions[, tr, drop = FALSE]
+    prep$pred_matrix[, tr] <- p1$pred_matrix[, tr, drop = FALSE]
+    if (centre) prep$c_k[tr] <- p1$c_k[tr]
 
     # Benchmarks
     if (include_dim) est_mat[a, "DIM"] <- dia(Y_i, W_c)
@@ -376,9 +378,7 @@ run_one_dgp <- function(d,
 
     # LTOP variants
     for (ct in calibrations) {
-      out <- ltop(df_temp, outcome = "Y_it", treatment = "W_i", group_ind = "i",
-                  covariates = covariates, calibration = ct, centre = centre,
-                  fits = fits, pred_matrix = pm)
+      out <- ltop::ltop_estimate(prep, W = W_c, calibration = ct)
       est_mat[a, paste0("LTOP_", ct)] <- out$tau_hat
 
       cal_idx <- cal_idx + 1L
