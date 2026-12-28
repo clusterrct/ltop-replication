@@ -1,0 +1,25 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Nonlinearity and treatment-effect heterogeneity, $\lambda = 3$. $N=10$ clusters and $n=10,000$ observations. Ridge and XGBoost are the first-stage learners.}
+\label{tab:robust_lambda3N10n10000sigx}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & Difference-in-Averages & OLS & Pooled & Arm-wise Single & Full Calibration & Uncalibrated \\
+\midrule
+\multicolumn{7}{l}{\textbf{Panel A: RMSE}} \\
+\multicolumn{7}{l}{\textit{No nonlinearity}} \\
+\quad Constant & 5.369 & 1.763 & \textbf{0.669} (1.107) & 0.708 (1.456) & 0.871 (4.961) & 8.915 (7.163) \\
+\midrule
+\multicolumn{7}{l}{\textbf{Panel B: Bias}} \\
+\multicolumn{7}{l}{\textit{No nonlinearity}} \\
+\quad Constant & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\bottomrule
+\end{tabular}%
+}\par
+\begin{minipage}{\linewidth}\footnotesize\vspace{4pt} Group headings give the nonlinearity in $Y(0)$. Rows describe how the treatment effect varies with $X$. Ridge estimates appear first, with XGBoost estimates in parentheses. Difference-in-Averages and individual-level OLS use no first-stage model. Bold marks the lowest RMSE among the main estimates. \end{minipage}
+\end{table}
+

@@ -1,0 +1,51 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Nonlinearity and treatment-effect heterogeneity, $\lambda = 1$. $N=10$ clusters and $n=10,000$ observations. Ridge and XGBoost are the first-stage learners.}
+\label{tab:robust_lambda1N10n10000sigx}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & Difference-in-Averages & OLS & Pooled & Arm-wise Single & Full Calibration & Uncalibrated \\
+\midrule
+\multicolumn{7}{l}{\textbf{Panel A: RMSE}} \\
+\multicolumn{7}{l}{\textit{No nonlinearity}} \\
+\quad Constant & 1.875 & 1.177 & \textbf{0.664} (0.727) & 0.703 (0.791) & 0.867 (4.682) & 5.370 (3.632) \\
+\quad Linear in $X$ & 1.460 & 1.189 & 0.710 (0.722) & \textbf{0.703} (0.740) & 0.867 (5.542) & 5.370 (3.432) \\
+\quad Quadratic in $X$ & 2.932 & 2.469 & 2.904 (2.668) & 2.092 (1.587) & \textbf{1.890} (5.411) & 5.662 (1.881) \\
+\quad Cubic in $X$ & 42.731 & 26.426 & 32.314 (32.993) & 32.808 (18.478) & \textbf{22.123} (29.293) & 29.963 (19.723) \\
+\multicolumn{7}{l}{\textit{Cubic nonlinearity}} \\
+\quad Constant & 1.884 & 3.027 & \textbf{0.690} (0.740) & 0.731 (0.803) & 0.865 (2.703) & 16.025 (19.087) \\
+\quad Linear in $X$ & 1.471 & 3.032 & 0.734 (0.749) & \textbf{0.730} (0.767) & 0.865 (2.806) & 16.025 (18.889) \\
+\quad Quadratic in $X$ & 2.932 & 3.778 & 2.918 (2.673) & 2.007 (1.714) & \textbf{1.858} (3.637) & 16.133 (17.119) \\
+\quad Cubic in $X$ & 42.727 & 26.704 & 32.454 (30.498) & 32.161 (19.032) & \textbf{22.149} (29.231) & 34.565 (13.515) \\
+\multicolumn{7}{l}{\textit{Log nonlinearity}} \\
+\quad Constant & 1.875 & 1.530 & \textbf{0.667} (0.731) & 0.706 (0.796) & 0.872 (5.643) & 7.549 (4.554) \\
+\quad Linear in $X$ & 1.461 & 1.540 & 0.712 (0.726) & \textbf{0.706} (0.744) & 0.872 (7.155) & 7.549 (4.354) \\
+\quad Quadratic in $X$ & 2.932 & 2.674 & 2.910 (2.624) & 2.063 (1.612) & \textbf{1.858} (6.035) & 7.761 (2.707) \\
+\quad Cubic in $X$ & 42.731 & 26.468 & 32.355 (32.567) & 32.659 (18.513) & \textbf{22.126} (29.899) & 30.670 (19.013) \\
+\midrule
+\multicolumn{7}{l}{\textbf{Panel B: Bias}} \\
+\multicolumn{7}{l}{\textit{No nonlinearity}} \\
+\quad Constant & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Linear in $X$ & 0.000 & -0.002 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Quadratic in $X$ & 0.000 & 0.471 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Cubic in $X$ & 0.000 & 7.242 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\multicolumn{7}{l}{\textit{Cubic nonlinearity}} \\
+\quad Constant & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Linear in $X$ & 0.000 & -0.002 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Quadratic in $X$ & 0.000 & 0.471 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Cubic in $X$ & 0.000 & 7.242 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\multicolumn{7}{l}{\textit{Log nonlinearity}} \\
+\quad Constant & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Linear in $X$ & 0.000 & -0.002 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Quadratic in $X$ & 0.000 & 0.471 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Cubic in $X$ & 0.000 & 7.242 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\bottomrule
+\end{tabular}%
+}\par
+\begin{minipage}{\linewidth}\footnotesize\vspace{4pt} Group headings give the nonlinearity in $Y(0)$. Rows describe how the treatment effect varies with $X$. Ridge estimates appear first, with XGBoost estimates in parentheses. Difference-in-Averages and individual-level OLS use no first-stage model. Bold marks the lowest RMSE among the main estimates. \end{minipage}
+\end{table}
+

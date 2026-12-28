@@ -1,0 +1,37 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Benchmark design with a constant treatment effect and linear outcomes. $N=10$ clusters and $n=10,000$ observations. Ridge and XGBoost are the first-stage learners.}
+\label{tab:bench_N10n10000sigx}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & Difference-in-Averages & OLS & Pooled & Arm-wise Single & Full Calibration & Uncalibrated \\
+\midrule
+\multicolumn{7}{l}{\textbf{Panel A: RMSE}} \\
+$\lambda = -2$ & 3.609 & 0.634 & 0.662 (0.857) & 0.701 (1.072) & 0.866 (4.777) & \textbf{0.605} (1.873) \\
+$\lambda = -1$ & 1.877 & 0.717 & \textbf{0.662} (0.707) & 0.701 (0.779) & 0.866 (4.661) & 1.876 (0.672) \\
+$\lambda = 0$ & \textbf{0.604} & 0.918 & 0.663 (0.652) & 0.702 (0.651) & 0.866 (4.640) & 3.607 (1.902) \\
+$\lambda = 0.25$ & 0.747 & 0.979 & \textbf{0.663} (0.658) & 0.702 (0.662) & 0.866 (4.566) & 4.047 (2.327) \\
+$\lambda = 0.7$ & 1.380 & 1.095 & \textbf{0.664} (0.692) & 0.703 (0.725) & 0.866 (4.678) & 4.840 (3.107) \\
+$\lambda = 1$ & 1.875 & 1.177 & \textbf{0.664} (0.727) & 0.703 (0.791) & 0.867 (4.682) & 5.370 (3.632) \\
+$\lambda = 2.5$ & 4.486 & 1.611 & \textbf{0.668} (0.997) & 0.707 (1.270) & 0.869 (4.910) & 8.028 (6.278) \\
+$\lambda = 3$ & 5.369 & 1.763 & \textbf{0.669} (1.107) & 0.708 (1.456) & 0.871 (4.961) & 8.915 (7.163) \\
+\midrule
+\multicolumn{7}{l}{\textbf{Panel B: Bias}} \\
+$\lambda = -2$ & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+$\lambda = -1$ & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+$\lambda = 0$ & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+$\lambda = 0.25$ & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+$\lambda = 0.7$ & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+$\lambda = 1$ & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+$\lambda = 2.5$ & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+$\lambda = 3$ & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\bottomrule
+\end{tabular}%
+}\par
+\begin{minipage}{\linewidth}\footnotesize\vspace{4pt} $\lambda$ is the across-cluster slope on $Z_i$. We compute RMSE and bias over treatment assignments and average them over simulation draws. Ridge estimates appear first, with XGBoost estimates in parentheses. Difference-in-Averages and individual-level OLS use no first-stage model. Bold marks the lowest RMSE among the main estimates. \end{minipage}
+\end{table}
+
