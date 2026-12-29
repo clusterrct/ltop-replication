@@ -1,5 +1,7 @@
 ###############################################################################
 # Read saved LTOP simulation results and produce LaTeX tables for the paper.
+# Run from simulations/ to generate Tables 2 and 3 and their Appendix E
+# counterparts (Tables 5 and 6) from the same saved results.
 #
 # Requires \usepackage{booktabs,graphicx} in the preamble.
 ###############################################################################
@@ -176,7 +178,7 @@ bold_cells <- function(cells, vals, metric) {
 panel_lines <- function(df, row_spec, metric, estimators, digits,
                         bold_best, bold_paren = FALSE,
                         main_fs, paren_fs,
-                        paren_estimators = character(0)) {
+                        paren_estimators = character(0), relative = FALSE) {
   n_col <- length(estimators) + 1
   keys  <- setdiff(names(row_spec), c("label", "group"))
   lines <- character(0)
@@ -205,6 +207,18 @@ panel_lines <- function(df, row_spec, metric, estimators, digits,
     }
     vals  <- get_vals(main_fs)
     pvals <- get_vals(paren_fs)
+
+    # Appendix E uses a ratio of mean RMSEs, computed before rounding.
+    # Both learners share the same design and hence the same DiA baseline.
+    if (relative && metric == "rmse") {
+      dia <- vals[["DIM"]]
+      if (dia <= 0 || !isTRUE(all.equal(dia, pvals[["DIM"]]))) {
+        stop("Expected a common positive Difference-in-Averages RMSE at ",
+             paste(keys, unlist(spec[keys]), sep = "=", collapse = ", "))
+      }
+      vals  <- vals / dia
+      pvals <- pvals / dia
+    }
     
     # Main numbers
     cells <- fmt_num(vals, digits)
@@ -231,15 +245,16 @@ panel_lines <- function(df, row_spec, metric, estimators, digits,
 write_panel_table <- function(df, row_spec, caption, label, file,
                               estimators = estimator_map,
                               digits = 3, bold_best = TRUE, bold_paren = FALSE,
-                              size = "\\small", notes = NULL) {
+                              size = "\\small", notes = NULL, relative = FALSE) {
   n_col   <- length(estimators) + 1
   colspec <- paste0("l", strrep("c", length(estimators)))
+  rmse_title <- if (relative) "Relative RMSE" else "RMSE"
   
   pl <- function(metric) {
     panel_lines(df, row_spec, metric, estimators, digits,
                 bold_best = bold_best, bold_paren = bold_paren,
                 main_fs = main_fs, paren_fs = paren_fs,
-                paren_estimators = paren_estimators)
+                paren_estimators = paren_estimators, relative = relative)
   }
   
   out <- c(
@@ -255,7 +270,7 @@ write_panel_table <- function(df, row_spec, caption, label, file,
     "\\toprule",
     paste0(" & ", paste(unname(estimators), collapse = " & "), " \\\\"),
     "\\midrule",
-    sprintf("\\multicolumn{%d}{l}{\\textbf{Panel A: RMSE}} \\\\", n_col),
+    sprintf("\\multicolumn{%d}{l}{\\textbf{Panel A: %s}} \\\\", n_col, rmse_title),
     pl("rmse"),
     "\\midrule",
     sprintf("\\multicolumn{%d}{l}{\\textbf{Panel B: Bias}} \\\\", n_col),
@@ -274,18 +289,47 @@ write_panel_table <- function(df, row_spec, caption, label, file,
 }
 
 #' Common caption suffix describing the design.
-design_caption <- function(s) {
+design_caption <- function(s, learners = fs_labels) {
   sprintf("$N=%d$ clusters and $n=%s$ observations. %s and %s are the first-stage learners.",
-          s$N_clusters, format(s$n_total, big.mark = ","), fs_labels[[main_fs]], fs_labels[[paren_fs]])
+          s$N_clusters, format(s$n_total, big.mark = ","), learners[[main_fs]], learners[[paren_fs]])
 }
 
 #' Note fragment explaining the parentheses.
-paren_note <- paste(
+paren_note <- function(learners = fs_labels) paste(
   sprintf("%s estimates appear first, with %s estimates in parentheses.",
-          fs_labels[[main_fs]], fs_labels[[paren_fs]]),
+          learners[[main_fs]], learners[[paren_fs]]),
   "Difference-in-Averages and individual-level OLS use no first-stage model.",
   if (bold_best) paste("Bold marks the lowest RMSE",
                        if (bold_paren) "in each set of estimates." else "among the main estimates."))
+
+# Keep the same rows, learners and formatting in the main text and Appendix E.
+write_design_tables <- function(df, row_spec, s, caption, label, file, notes,
+                                include_relative = TRUE, appendix_notes = notes) {
+  write_panel_table(
+    df, row_spec, caption = paste(caption, design_caption(s)),
+    label = label, file = file, notes = paste(notes, paren_note()),
+    digits = digits, bold_best = bold_best, bold_paren = bold_paren
+  )
+  if (!include_relative) return(NULL)
+
+  relative_file <- sub("\\.tex$", "_relative.tex", file)
+  learners <- fs_labels
+  learners["ridge"] <- "Ridge regression"
+  headers <- estimator_map
+  # Leave room for the longer row labels in Table 6.
+  if ("group" %in% names(row_spec)) headers["DIM"] <- "DiA"
+  write_panel_table(
+    df, row_spec, relative = TRUE, estimators = headers,
+    caption = paste(caption, "RMSE is relative to the difference-in-averages estimator.",
+                    design_caption(s, learners)),
+    label = paste0(label, "_relative"), file = relative_file,
+    notes = paste(appendix_notes, "Panel A divides each estimator's mean RMSE by the",
+                  "difference-in-averages (DiA) mean RMSE for that row.",
+                  "Panel B reports bias in the original units.", paren_note(learners)),
+    digits = digits, bold_best = bold_best, bold_paren = bold_paren
+  )
+  relative_file
+}
 
 
 ###############################################################################
@@ -301,6 +345,8 @@ bench_settings <- df_bench %>%
   arrange(sig_x)
 
 bench_files <- character(0)
+relative_files <- character(0)
+benchmark_note <- "We compute RMSE and bias over treatment assignments and average them over simulation draws."
 for (r in seq_len(nrow(bench_settings))) {
   s <- bench_settings[r, ]
   df_s <- match_rows(df_bench, as.list(s), names(s))
@@ -315,17 +361,17 @@ for (r in seq_len(nrow(bench_settings))) {
   tag  <- design_tag(s)
   file <- file.path(tables_dir, paste0("tab_benchmark_", tag, ".tex"))
   
-  write_panel_table(
-    df_s, row_spec,
-    caption = paste("Benchmark design with a constant treatment effect and linear outcomes.",
-                    design_caption(s)),
+  relative_file <- write_design_tables(
+    df_s, row_spec, s,
+    caption = "Benchmark design with a constant treatment effect and linear outcomes.",
     label   = paste0("tab:bench_", sanitize_label(tag)),
     file    = file,
-    digits  = digits, bold_best = bold_best, bold_paren = bold_paren,
-    notes   = paste("$\\lambda$ is the across-cluster slope on $Z_i$.",
-                    "We compute RMSE and bias over treatment assignments and average them over simulation draws.", paren_note)
+    notes   = paste("$\\lambda$ is the across-cluster slope on $Z_i$.", benchmark_note),
+    # The manuscript indexes clusters by g, while the simulation code uses i.
+    appendix_notes = paste("$\\lambda$ is the across-cluster slope on $Z_g$.", benchmark_note)
   )
   bench_files <- c(bench_files, file)
+  relative_files <- c(relative_files, relative_file)
 }
 
 
@@ -358,18 +404,21 @@ for (r in seq_len(nrow(robust_settings))) {
   tag  <- sprintf("lambda%s_%s", sanitize_label(s$beta_across), design_tag(s))
   file <- file.path(tables_dir, paste0("tab_robust_", tag, ".tex"))
   
-  write_panel_table(
-    df_s, row_spec,
-    caption = sprintf("Nonlinearity and treatment-effect heterogeneity, $\\lambda = %s$. %s",
-                      s$beta_across, design_caption(s)),
+  # Keep the single-row files, but omit repeats of benchmark rows in the paper.
+  in_paper <- nrow(row_spec) > 1L
+  relative_file <- write_design_tables(
+    df_s, row_spec, s,
+    caption = sprintf("Nonlinearity and treatment-effect heterogeneity, $\\lambda = %s$.",
+                      s$beta_across),
     label   = paste0("tab:robust_", sanitize_label(tag)),
     file    = file,
-    digits  = digits, bold_best = bold_best, bold_paren = bold_paren,
-    notes   = paste("Group headings give the nonlinearity in $Y(0)$. Rows describe how the treatment effect varies with $X$.",
-                    paren_note)
+    notes   = "Group headings give the nonlinearity in $Y(0)$. Rows describe how the treatment effect varies with $X$.",
+    include_relative = in_paper
   )
-  # Keep the individual files, but omit repeats of benchmark rows in the paper.
-  if (nrow(row_spec) > 1L) robust_files <- c(robust_files, file)
+  if (in_paper) {
+    robust_files <- c(robust_files, file)
+    relative_files <- c(relative_files, relative_file)
+  }
 }
 
 
@@ -384,9 +433,12 @@ master <- c(
   sprintf("\\input{%s}", bench_files),
   "",
   "% ---- Robustness tables ----",
-  if (length(robust_files)) sprintf("\\input{%s}", robust_files)
+  if (length(robust_files)) sprintf("\\input{%s}", robust_files),
+  "",
+  "% ---- Appendix E: RMSE relative to Difference-in-Averages ----",
+  sprintf("\\input{%s}", relative_files)
 )
 writeLines(master, file.path(tables_dir, "all_tables.tex"))
 
 cat("\n*** ", length(bench_files), "benchmark +", length(robust_files),
-    "robustness tables included in all_tables.tex ***\n")
+    "robustness +", length(relative_files), "relative RMSE tables included in all_tables.tex ***\n")

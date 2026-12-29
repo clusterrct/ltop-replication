@@ -1,0 +1,51 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Nonlinearity and treatment-effect heterogeneity, $\lambda = 1$. RMSE is relative to the difference-in-averages estimator. $N=10$ clusters and $n=10,000$ observations. Ridge regression and XGBoost are the first-stage learners.}
+\label{tab:robust_lambda1N10n10000sigx_relative}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & DiA & OLS & Pooled & Arm-wise Single & Full Calibration & Uncalibrated \\
+\midrule
+\multicolumn{7}{l}{\textbf{Panel A: Relative RMSE}} \\
+\multicolumn{7}{l}{\textit{No nonlinearity}} \\
+\quad Constant & 1.000 & 0.628 & \textbf{0.354} (0.388) & 0.375 (0.422) & 0.462 (2.497) & 2.864 (1.937) \\
+\quad Linear in $X$ & 1.000 & 0.814 & 0.486 (0.494) & \textbf{0.482} (0.507) & 0.593 (3.795) & 3.677 (2.350) \\
+\quad Quadratic in $X$ & 1.000 & 0.842 & 0.991 (0.910) & 0.714 (0.541) & \textbf{0.645} (1.846) & 1.931 (0.641) \\
+\quad Cubic in $X$ & 1.000 & 0.618 & 0.756 (0.772) & 0.768 (0.432) & \textbf{0.518} (0.686) & 0.701 (0.462) \\
+\multicolumn{7}{l}{\textit{Cubic nonlinearity}} \\
+\quad Constant & 1.000 & 1.607 & \textbf{0.366} (0.393) & 0.388 (0.426) & 0.459 (1.435) & 8.506 (10.132) \\
+\quad Linear in $X$ & 1.000 & 2.061 & 0.499 (0.509) & \textbf{0.496} (0.521) & 0.588 (1.907) & 10.890 (12.837) \\
+\quad Quadratic in $X$ & 1.000 & 1.289 & 0.995 (0.912) & 0.685 (0.585) & \textbf{0.634} (1.241) & 5.502 (5.839) \\
+\quad Cubic in $X$ & 1.000 & 0.625 & 0.760 (0.714) & 0.753 (0.445) & \textbf{0.518} (0.684) & 0.809 (0.316) \\
+\multicolumn{7}{l}{\textit{Log nonlinearity}} \\
+\quad Constant & 1.000 & 0.816 & \textbf{0.356} (0.390) & 0.377 (0.424) & 0.465 (3.010) & 4.026 (2.429) \\
+\quad Linear in $X$ & 1.000 & 1.054 & 0.488 (0.497) & \textbf{0.483} (0.509) & 0.597 (4.898) & 5.167 (2.980) \\
+\quad Quadratic in $X$ & 1.000 & 0.912 & 0.992 (0.895) & 0.703 (0.550) & \textbf{0.634} (2.058) & 2.647 (0.923) \\
+\quad Cubic in $X$ & 1.000 & 0.619 & 0.757 (0.762) & 0.764 (0.433) & \textbf{0.518} (0.700) & 0.718 (0.445) \\
+\midrule
+\multicolumn{7}{l}{\textbf{Panel B: Bias}} \\
+\multicolumn{7}{l}{\textit{No nonlinearity}} \\
+\quad Constant & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Linear in $X$ & 0.000 & -0.002 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Quadratic in $X$ & 0.000 & 0.471 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Cubic in $X$ & 0.000 & 7.242 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\multicolumn{7}{l}{\textit{Cubic nonlinearity}} \\
+\quad Constant & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Linear in $X$ & 0.000 & -0.002 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Quadratic in $X$ & 0.000 & 0.471 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Cubic in $X$ & 0.000 & 7.242 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\multicolumn{7}{l}{\textit{Log nonlinearity}} \\
+\quad Constant & 0.000 & 0.000 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Linear in $X$ & 0.000 & -0.002 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Quadratic in $X$ & 0.000 & 0.471 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\quad Cubic in $X$ & 0.000 & 7.242 & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) & 0.000 (0.000) \\
+\bottomrule
+\end{tabular}%
+}\par
+\begin{minipage}{\linewidth}\footnotesize\vspace{4pt} Group headings give the nonlinearity in $Y(0)$. Rows describe how the treatment effect varies with $X$. Panel A divides each estimator's mean RMSE by the difference-in-averages (DiA) mean RMSE for that row. Panel B reports bias in the original units. Ridge regression estimates appear first, with XGBoost estimates in parentheses. Difference-in-Averages and individual-level OLS use no first-stage model. Bold marks the lowest RMSE among the main estimates. \end{minipage}
+\end{table}
+
